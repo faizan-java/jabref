@@ -1515,6 +1515,10 @@ public class LibraryTab extends Tab implements CommandSelectionTab {
         if (mode == StandardActions.DELETE_ENTRY && !showDeleteConfirmationDialog(entries.size())) {
             return -1;
         }
+        List<BibEntry> selected = getSelectedEntries();
+        if (entries.stream().anyMatch(removed -> selected.stream().anyMatch(sel -> sel.getId().equals(removed.getId())))) {
+            ignoreNextSelectionAfterRemoval = true;
+        }
 
         // Delete selected entries
         getUndoManager().applyEdit(new UndoableRemoveEntries(bibDatabaseContext.getDatabase(), entries));
