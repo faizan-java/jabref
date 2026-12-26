@@ -64,7 +64,7 @@ public class NavigationHistory {
             return;
         }
 
-        Set<String> currentIds = entryIds(currentSelection.entries());
+        Set<String> currentIds = resolveCurrentIds();
         Set<String> newIds = entryIds(distinctEntries);
         if (currentIds.equals(newIds)) {
             return;
@@ -87,43 +87,31 @@ public class NavigationHistory {
     /// Moves back to the most recent selection containing at least one entry still present in the library.
     /// Skipped selections remain on the forward stack so an undo makes them reachable again.
     public Optional<SelectionState> back() {
-        if (!canGoBack()) {
-            return Optional.empty();
-        }
-        Set<String> currentIds = resolveCurrentIds();
-        if (currentSelection != null) {
-            nextSelections.add(currentSelection);
-        }
-        while (!previousSelections.isEmpty()) {
-            SelectionState candidate = previousSelections.removeLast();
-            Optional<SelectionState> resolved = resolveAvailableState(candidate).filter(state -> !entryIds(state.entries()).equals(currentIds));
-            if (resolved.isPresent()) {
-                currentSelection = candidate;
-                return resolved;
-            }
-            nextSelections.add(candidate);
-        }
-        return Optional.empty();
+        return traverse(previousSelections, nextSelections);
     }
 
     /// Moves forward to the next selection containing at least one entry still present in the library.
     /// Skipped selections remain on the back stack so an undo makes them reachable again.
     public Optional<SelectionState> forward() {
-        if (!canGoForward()) {
+        return traverse(nextSelections, previousSelections);
+    }
+
+    private Optional<SelectionState> traverse(List<SelectionState> source, List<SelectionState> target) {
+        if (!hasAvailableDistinctSelection(source)) {
             return Optional.empty();
         }
         Set<String> currentIds = resolveCurrentIds();
         if (currentSelection != null) {
-            previousSelections.add(currentSelection);
+            target.add(currentSelection);
         }
-        while (!nextSelections.isEmpty()) {
-            SelectionState candidate = nextSelections.removeLast();
+        while (!source.isEmpty()) {
+            SelectionState candidate = source.removeLast();
             Optional<SelectionState> resolved = resolveAvailableState(candidate).filter(state -> !entryIds(state.entries()).equals(currentIds));
             if (resolved.isPresent()) {
                 currentSelection = candidate;
                 return resolved;
             }
-            previousSelections.add(candidate);
+            target.add(candidate);
         }
         return Optional.empty();
     }
@@ -158,6 +146,9 @@ public class NavigationHistory {
     }
 
     private static boolean isModifyingCurrentGroup(Set<String> currentIds, Set<String> newIds) {
+        if (currentIds.isEmpty()) {
+            return false;
+        }
         if (newIds.containsAll(currentIds)) {
             return true;
         }

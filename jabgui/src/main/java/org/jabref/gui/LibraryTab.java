@@ -155,7 +155,7 @@ public class LibraryTab extends Tab implements CommandSelectionTab {
     private final NativeDesktop nativeDesktop;
 
     private final BooleanProperty changedProperty = new SimpleBooleanProperty(false);
-    private final NavigationHistory navigationHistory = new NavigationHistory(entry -> this.bibDatabaseContext.getDatabase().containsEntryWithId(entry.getId()));
+    private final NavigationHistory navigationHistory = new NavigationHistory(entry -> this.bibDatabaseContext.getDatabase().getEntryById(entry.getId()).isPresent());
     private final BooleanProperty canGoBackProperty = new SimpleBooleanProperty(false);
     private final BooleanProperty canGoForwardProperty = new SimpleBooleanProperty(false);
 
@@ -797,13 +797,15 @@ public class LibraryTab extends Tab implements CommandSelectionTab {
     /// Entries remain in the history stack so an undo makes them reachable again.
     @Subscribe
     public void listen(EntriesRemovedEvent event) {
-        List<BibEntry> selected = getSelectedEntries();
-        boolean deletedSelectedEntry = event.getBibEntries().stream()
-                                            .anyMatch(removed -> selected.stream().anyMatch(sel -> sel.getId().equals(removed.getId())));
-        if (deletedSelectedEntry) {
-            ignoreNextSelectionAfterRemoval = true;
-        }
-        UiTaskExecutor.runNowOrInJavaFXThread(this::updateNavigationState);
+        UiTaskExecutor.runNowOrInJavaFXThread(() -> {
+            List<BibEntry> selected = getSelectedEntries();
+            boolean deletedSelectedEntry = event.getBibEntries().stream()
+                                                .anyMatch(removed -> selected.stream().anyMatch(sel -> sel.getId().equals(removed.getId())));
+            if (deletedSelectedEntry) {
+                ignoreNextSelectionAfterRemoval = true;
+            }
+            updateNavigationState();
+        });
     }
 
     /// Refreshes navigation button states when entries are added back (e.g., via undo or shared database sync).
@@ -847,6 +849,7 @@ public class LibraryTab extends Tab implements CommandSelectionTab {
                 // an empty selection isn't a navigational step, so we don't alter the history list
                 // this avoids adding a "null" entry to the back/forward stack
                 // we just refresh the UI button states to ensure they are consistent with the latest history.
+                ignoreNextSelectionAfterRemoval = false;
                 updateNavigationState();
                 return;
             }
